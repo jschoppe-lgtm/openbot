@@ -43,7 +43,7 @@ export interface McpOAuthProxySettingsStore {
 export interface McpOAuthProxyTarget {
   url: string;
   headers: ReadonlyArray<{ key: string; value: string }>;
-  token: string;
+  token: string | null;
 }
 
 export interface McpOAuthProxyOptions {
@@ -52,6 +52,13 @@ export interface McpOAuthProxyOptions {
   refresh: (url: string, rejected: string) => Effect.Effect<string | null, McpOperationError>;
   scopeRefused: (url: string, rejected: string, scope: string | null) => Effect.Effect<void, McpOperationError>;
   signInEnded: (url: string) => boolean;
+  authorize?: (
+    route: string,
+    agentKey: string | null,
+    method: string,
+    body: Buffer | null,
+    signal: AbortSignal,
+  ) => Effect.Effect<boolean, McpOperationError>;
   client?: McpOAuthProxyClient;
 }
 
@@ -232,12 +239,15 @@ export class McpOAuthProxy {
     controller: AbortController,
     start: { answered: boolean },
   ): Effect.fn.Return<void, McpOperationError> {
+    if (this.#options.authorize && !(yield* this.#options.authorize(route, agentKey, method, read, controller.signal)))
+      return refuseRequests(response, method, read, sourceText("error.agent.mcpToolDeclined"));
+    if (controller.signal.aborted) return;
     const target = yield* this.#options.target(route);
     if (!target) return refuseRequests(response, method, read, sourceText("error.backend.mcpOAuthSignInNeeded"));
     const client = this.#options.client;
     const body = read && client ? yield* mcpSync(() => withClientInfo(read, request, client, agentKey)) : read;
     const { answer: upstream, token } = yield* this.#forward(target, request, method, body, controller);
-    if (upstream instanceof Response && upstream.status === 403) {
+    if (token !== null && upstream instanceof Response && upstream.status === 403) {
       const scope = insufficientScopeChallenge(upstream.headers.get("www-authenticate") ?? "");
       if (scope !== undefined) {
         yield* discard(upstream);
@@ -291,9 +301,9 @@ export class McpOAuthProxy {
     method: string,
     body: Buffer | null,
     controller: AbortController,
-  ): Effect.fn.Return<{ answer: Response | UpstreamRefusal; token: string }, McpOperationError> {
+  ): Effect.fn.Return<{ answer: Response | UpstreamRefusal; token: string | null }, McpOperationError> {
     const first = yield* send(target, target.token, request, method, body, controller);
-    if (first.status !== 401) return { answer: first, token: target.token };
+    if (first.status !== 401 || target.token === null) return { answer: first, token: target.token };
     yield* discard(first);
     const renewed = yield* this.#options.refresh(target.url, target.token);
     if (!renewed) return { answer: { challengeError: challengeError(first), renewed: false }, token: target.token };
@@ -407,7 +417,7 @@ const readBody = Effect.fn("McpOAuthProxy.readBody")(function* (request: Incomin
 
 const send = Effect.fn("McpOAuthProxy.send")(function* (
   target: McpOAuthProxyTarget,
-  token: string,
+  token: string | null,
   request: IncomingMessage,
   method: string,
   body: Buffer | null,
@@ -423,6 +433,7 @@ const send = Effect.fn("McpOAuthProxy.send")(function* (
       { method, headers, ...(body ? { body: new Uint8Array(body) } : {}), redirect: "manual" },
       controller,
       method === "POST" ? POST_HEADER_TIMEOUT_MS : OTHER_HEADER_TIMEOUT_MS,
+      token !== null,
     );
     if (answer.status < 300 || answer.status >= 400) return answer;
     yield* discard(answer);
@@ -431,16 +442,16 @@ const send = Effect.fn("McpOAuthProxy.send")(function* (
       location && (answer.status === 307 || answer.status === 308) && URL.canParse(location, url)
         ? new URL(location, url)
         : null;
-    if (!next || next.origin !== origin || hop >= MAX_REDIRECTS)
+    if (token === null || !next || next.origin !== origin || hop >= MAX_REDIRECTS)
       return yield* new McpOperationError({ cause: new Error("The MCP server redirected to another address.") });
     url = next;
   }
 });
 
-function upstreamHeaders(target: McpOAuthProxyTarget, token: string, request: IncomingMessage): Headers {
+function upstreamHeaders(target: McpOAuthProxyTarget, token: string | null, request: IncomingMessage): Headers {
   const headers = new Headers();
   for (const { key, value } of target.headers) {
-    if (key.trim().toLowerCase() !== "authorization") headers.set(key.trim(), value);
+    if (token === null || key.trim().toLowerCase() !== "authorization") headers.set(key.trim(), value);
   }
   for (const [name, value] of Object.entries(request.headers)) {
     if (
@@ -449,7 +460,7 @@ function upstreamHeaders(target: McpOAuthProxyTarget, token: string, request: In
     )
       headers.set(name, value);
   }
-  headers.set("authorization", `Bearer ${token}`);
+  if (token !== null) headers.set("authorization", `Bearer ${token}`);
   return headers;
 }
 
@@ -458,13 +469,14 @@ function upstreamFetch(
   init: RequestInit,
   controller: AbortController,
   timeoutMs: number,
+  retry: boolean,
 ): Effect.Effect<Response, McpOperationError> {
   return mcpCall(async () => {
     const timer = setTimeout(() => controller.abort(new Error("The MCP server did not answer in time.")), timeoutMs);
     try {
       return await fetch(url, { ...init, signal: controller.signal });
     } catch (error) {
-      if (controller.signal.aborted || !notConnected(error)) throw error;
+      if (!retry || controller.signal.aborted || !notConnected(error)) throw error;
       logger.info("A connection to the MCP server could not be opened. It is tried once more.", {
         cause: toLogValue(error),
       });

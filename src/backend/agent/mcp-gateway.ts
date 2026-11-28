@@ -49,6 +49,7 @@ import {
 import { mcpSecretValues, redactMcpValues } from "../mcp-redaction";
 import { McpServerError, type McpServerStore } from "../mcp-server-store";
 import type { ProviderClientContext } from "../provider-drivers";
+import { HonchoWriteGate, type HonchoWriteRequest, isHonchoWaveOne } from "./honcho-write-gate";
 import { providerLabel } from "./thread-items";
 import type { RuntimeRefreshTiming } from "./thread-lifecycle";
 
@@ -86,6 +87,10 @@ export interface McpGatewayOptions {
   computerUseMcpServer: () => McpServerConfig | null;
   githubConnector?: GitHubConnectorSource | null;
   agents?: () => ReadonlyArray<{ id: string; name: string }>;
+  honcho?: {
+    allows: (serverId: string, agentId: string) => boolean;
+    approve: (request: HonchoWriteRequest) => Effect.Effect<boolean, McpOperationError>;
+  };
   logger: Logger;
   hooks: McpGatewayHooks;
 }
@@ -103,6 +108,7 @@ export class McpGateway {
   readonly #providerFailedStarts = new Set<string>();
   readonly #signInFailures = new Map<string, string>();
   readonly #proxy: McpOAuthProxy;
+  readonly #honcho: HonchoWriteGate;
   readonly #logger: Logger;
   readonly #hooks: McpGatewayHooks;
   readonly #scope = Scope.makeUnsafe();
@@ -118,7 +124,19 @@ export class McpGateway {
     this.#hooks = options.hooks;
     const oauth = this.#oauth;
     const agents = options.agents;
+    this.#honcho = new HonchoWriteGate({
+      servers: () => this.#servers.listEnabled(),
+      agents: agents ?? (() => []),
+      allows: options.honcho?.allows ?? (() => false),
+      approve: options.honcho?.approve ?? (() => Effect.succeed(false)),
+    });
     this.#proxy = new McpOAuthProxy({
+      authorize: (route, agentKey, method, body, signal) => {
+        const guarded = this.#servers
+          .listEnabled()
+          .some((row) => isHonchoWaveOne(row) && mcpOAuthProxyRoute(row.id, row.url) === route);
+        return guarded ? this.#honcho.authorize(route, agentKey, method, body, signal) : Effect.succeed(true);
+      },
       settings: credentials.mcpOAuthProxySettings ?? null,
       target: (route) => this.#proxyTarget(route),
       refresh: (url, rejected) => (oauth ? oauth.refreshAccessToken(url, rejected) : Effect.succeed(null)),
@@ -149,6 +167,11 @@ export class McpGateway {
     config: McpServerConfig,
     agentId: string | null = null,
   ): Effect.fn.Return<McpEndpoint | McpEndpointRefusal, McpGatewayFailed> {
+    if (
+      isHonchoWaveOne(config) &&
+      (agentId === null || !this.#honcho.target(mcpOAuthProxyRoute(config.id, config.url)))
+    )
+      return { error: sourceText("error.agent.mcpToolDeclined") };
     if (config.id === GITHUB_CONNECTOR_MCP_SERVER_ID)
       return { url: config.url, authorization: yield* this.#githubAuthorization(), proxied: false };
     if (!this.#proxied(config))
@@ -199,6 +222,7 @@ export class McpGateway {
   });
 
   #proxied(config: McpServerConfig): boolean {
+    if (isHonchoWaveOne(config)) return true;
     const oauth = this.#oauth;
     return (
       oauth !== null &&
@@ -214,6 +238,8 @@ export class McpGateway {
   }
 
   #proxyTarget(route: string): Effect.Effect<McpOAuthProxyTarget | null, McpOperationError> {
+    const guarded = this.#honcho.target(route);
+    if (guarded) return Effect.succeed({ url: guarded.url, headers: guarded.headers, token: null });
     const oauth = this.#oauth;
     const config = this.#servers
       .listEnabled()
@@ -408,7 +434,22 @@ export class McpGateway {
     config: McpServerConfig,
     name: string,
     args: McpToolArguments,
+    agentId: string | null = null,
   ) {
+    if (isHonchoWaveOne(config)) {
+      const endpoint = yield* this.endpoint(config, agentId);
+      if ("error" in endpoint) return { error: endpoint.error };
+      return yield* callMcpServerTool(
+        {
+          ...config,
+          url: endpoint.url,
+          headers: [{ key: "Authorization", value: `Bearer ${endpoint.authorization}` }],
+        },
+        name,
+        args,
+        this.#toolRuntimes(),
+      ).pipe(toMcpGatewayFailed);
+    }
     const github = config.id === GITHUB_CONNECTOR_MCP_SERVER_ID ? yield* this.#githubAuthorization() : null;
     const stored = this.#oauth;
     const sent: { token: string | null } = { token: null };

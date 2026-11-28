@@ -241,6 +241,7 @@ import { DuplicationGate, toAgentDuplicationFailed } from "./agent/duplication-g
 import type { FailureContext, FailureSignal } from "./agent/failure-signal";
 import { FeedbackWithdrawal } from "./agent/feedback-withdrawal";
 import { type FinishCheckInput, FinishCheckResult, finishCheckPrompt } from "./agent/finish-check";
+import { approveHonchoWrite } from "./agent/honcho-write-approval";
 import { type AgentHostedSites, HostedSiteCoordinator } from "./agent/hosted-site-coordinator";
 import { ImageGenRuntime } from "./agent/image-gen-runtime";
 import {
@@ -703,6 +704,32 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       computerUseMcpServer,
       githubConnector,
       agents: () => store.list(),
+      honcho: {
+        allows: (serverId, agentId) => this.#mcpAgentAccess?.(serverId, agentId) === true,
+        approve: (request) =>
+          approveHonchoWrite(
+            {
+              attention: this.#attention,
+              redact: (text) => this.#mcp.redactForAgent(text),
+              context: (agentId) => {
+                const active = [...this.#conversation.activeSnapshots()].filter(
+                  ([id, snapshot]) => id === agentId && snapshot.activeTurnId,
+                );
+                const snapshot = active.length === 1 ? active[0]?.[1] : undefined;
+                if (
+                  !snapshot?.threadId ||
+                  this.#conversation.isExecutionThread(snapshot.threadId) ||
+                  this.messaging.inMessagingLane(agentId, snapshot.threadId)
+                )
+                  return null;
+                const agent = this.#store.list().find((candidate) => candidate.id === agentId);
+                const client = agent ? this.#providers.clientForAgent(agent) : null;
+                return client ? { client, snapshot } : null;
+              },
+            },
+            request,
+          ),
+      },
       logger,
       hooks: {
         emitError: (code, error) => this.#emitError(code, error),

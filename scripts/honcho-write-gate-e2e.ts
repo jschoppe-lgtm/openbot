@@ -197,7 +197,7 @@ try {
     assert.ok(!("error" in endpoint));
     const reply = await fetch(endpoint.url, {
       method: "POST",
-      signal,
+      ...(signal ? { signal } : {}),
       headers: {
         authorization: `Bearer ${endpoint.authorization}`,
         "content-type": "application/json",

@@ -1236,8 +1236,10 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
                           optionTextValue="name"
                           optionDisabled={(option) => option.locked === true}
                           sameWidth={!effortLimit()}
-                          placement={effortLimit() ? "bottom-end" : undefined}
-                          value={effortOptions().find((option) => !option.locked && option.id === effortValue())}
+                          {...(effortLimit() ? { placement: "bottom-end" } : {})}
+                          value={
+                            effortOptions().find((option) => !option.locked && option.id === effortValue()) ?? null
+                          }
                           onChange={(option) => option && chooseEffort(option.id)}
                           itemComponent={(item) => (
                             <SelectItem item={item.item}>

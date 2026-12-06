@@ -83,7 +83,7 @@ const telegramKeyboardSchema = z.strictObject({
 });
 const telegramReplyParametersSchema = z.strictObject({
   message_id: telegramMessageIdSchema,
-  allow_sending_without_reply: z.boolean().optional(),
+  allow_sending_without_reply: z.boolean().exactOptional(),
 });
 const telegramLinkPreviewSchema = z.strictObject({ is_disabled: z.literal(true) });
 const telegramCallParamsSchemas = {
@@ -91,19 +91,19 @@ const telegramCallParamsSchemas = {
   sendMessage: z.strictObject({
     chat_id: telegramChatIdSchema,
     text: telegramTextSchema,
-    parse_mode: z.literal("HTML").optional(),
-    message_thread_id: telegramMessageIdSchema.optional(),
-    reply_parameters: telegramReplyParametersSchema.optional(),
-    reply_markup: telegramKeyboardSchema.optional(),
-    link_preview_options: telegramLinkPreviewSchema.optional(),
+    parse_mode: z.literal("HTML").exactOptional(),
+    message_thread_id: telegramMessageIdSchema.exactOptional(),
+    reply_parameters: telegramReplyParametersSchema.exactOptional(),
+    reply_markup: telegramKeyboardSchema.exactOptional(),
+    link_preview_options: telegramLinkPreviewSchema.exactOptional(),
   }),
   editMessageText: z.strictObject({
     chat_id: telegramChatIdSchema,
     message_id: telegramMessageIdSchema,
     text: telegramTextSchema,
-    parse_mode: z.literal("HTML").optional(),
-    reply_markup: telegramKeyboardSchema.optional(),
-    link_preview_options: telegramLinkPreviewSchema.optional(),
+    parse_mode: z.literal("HTML").exactOptional(),
+    reply_markup: telegramKeyboardSchema.exactOptional(),
+    link_preview_options: telegramLinkPreviewSchema.exactOptional(),
   }),
   deleteMessage: z.strictObject({ chat_id: telegramChatIdSchema, message_id: telegramMessageIdSchema }),
   setMessageReaction: z.strictObject({
@@ -113,16 +113,16 @@ const telegramCallParamsSchemas = {
   }),
   answerCallbackQuery: z.strictObject({
     callback_query_id: z.string().min(1).max(128),
-    text: z.string().max(200).optional(),
-    show_alert: z.boolean().optional(),
+    text: z.string().max(200).exactOptional(),
+    show_alert: z.boolean().exactOptional(),
   }),
   leaveChat: z.strictObject({ chat_id: telegramChatIdSchema }),
   getFile: z.strictObject({ chat_id: telegramChatIdSchema, file_id: z.string().min(1).max(256) }),
   sendDocument: z.strictObject({
     chat_id: telegramChatIdSchema,
     file_name: z.string().min(1).max(255),
-    message_thread_id: telegramMessageIdSchema.optional(),
-    reply_parameters: telegramReplyParametersSchema.optional(),
+    message_thread_id: telegramMessageIdSchema.exactOptional(),
+    reply_parameters: telegramReplyParametersSchema.exactOptional(),
   }),
 } satisfies { [Method in TelegramCallMethod]: z.ZodType<TelegramCallParams[Method]> };
 const telegramCall = <Method extends TelegramCallMethod>(method: Method) =>
@@ -152,16 +152,16 @@ const signalClientMessageSchema = z.discriminatedUnion("type", [
     version: z.literal(1),
     peer: z.enum(["host", "client", "ingress"]),
     token: z.string().min(1).max(8_192),
-    multiplex: z.boolean().optional(),
-    waitForHost: z.boolean().optional(),
-    slackRoute: z.string().min(1).max(8_192).optional(),
-    discordRoute: z.string().min(1).max(8_192).optional(),
-    webhookRoute: z.string().min(1).max(8_192).optional(),
-    githubRoute: z.string().min(1).max(16_384).optional(),
-    telegramRoute: z.string().min(1).max(16_384).optional(),
-    queueKey: z.string().max(128).optional(),
-    webhookFormats: z.array(z.string().min(1).max(64)).max(8).optional().catch(undefined),
-    watchRelay: z.boolean().optional(),
+    multiplex: z.boolean().exactOptional(),
+    waitForHost: z.boolean().exactOptional(),
+    slackRoute: z.string().min(1).max(8_192).exactOptional(),
+    discordRoute: z.string().min(1).max(8_192).exactOptional(),
+    webhookRoute: z.string().min(1).max(8_192).exactOptional(),
+    githubRoute: z.string().min(1).max(16_384).exactOptional(),
+    telegramRoute: z.string().min(1).max(16_384).exactOptional(),
+    queueKey: z.string().max(128).exactOptional(),
+    webhookFormats: z.array(z.string().min(1).max(64)).max(8).catch([]).exactOptional(),
+    watchRelay: z.boolean().exactOptional(),
   }),
   z.object({
     type: z.enum(["offer", "answer"]),
@@ -200,8 +200,8 @@ const signalClientMessageSchema = z.discriminatedUnion("type", [
     version: z.literal(1),
     requestId: identifierSchema,
     status: z.union([z.literal(200), z.literal(400), z.literal(401), z.literal(404), z.literal(503)]),
-    contentType: z.enum(["application/json", "text/plain"]).optional(),
-    body: z.string().max(SLACK_DELIVERY_RESPONSE_BYTES_LIMIT).optional(),
+    contentType: z.enum(["application/json", "text/plain"]).exactOptional(),
+    body: z.string().max(SLACK_DELIVERY_RESPONSE_BYTES_LIMIT).exactOptional(),
   }),
   z.object({
     type: z.literal("queued-delivery-ack"),
@@ -246,7 +246,7 @@ const signalClientMessageSchema = z.discriminatedUnion("type", [
     sealed: z
       .string()
       .refine((value) => isWatchRelaySealed(value, WATCH_RELAY_REPLY_SEALED_LIMIT))
-      .optional(),
+      .exactOptional(),
   }),
   telegramCallSchema,
 ]) satisfies z.ZodType<SignalClientMessage>;

@@ -16,6 +16,7 @@ import { isString } from "@openbot/contracts/runtime-values";
 import { Deferred, Effect, Exit } from "effect";
 import { runCauseEffect } from "./effect-boundary";
 import { type McpOperationError, mcpCall, mcpFailure, mcpResult, mcpSync } from "./mcp-effects";
+import { exactMcpTransport } from "./mcp-transport";
 import { type DynamicToolResult, PROVIDER_STOPPED_WAITING } from "./protocol";
 import type { ProviderClientOperationError } from "./provider-client-effects";
 
@@ -416,7 +417,7 @@ export class LocalMcpBridge {
     const transport = new StreamableHTTPServerTransport({});
     yield* Effect.gen({ self: this }, function* () {
       try {
-        mcpResult(yield* Effect.result(mcpCall(() => mcp.connect(transport))));
+        mcpResult(yield* Effect.result(mcpCall(() => mcp.connect(exactMcpTransport(transport)))));
         const body = mcpResult(yield* Effect.result(readJsonBody(request)));
         for (const message of Array.isArray(body) ? body : body ? [body] : []) {
           const cancelled = CancelledNotificationSchema.safeParse(message);

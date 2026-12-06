@@ -50,6 +50,7 @@ import {
   usableMcpServer,
 } from "./mcp-provider-shapes";
 import { redactMcpSecrets, redactMcpValues } from "./mcp-redaction";
+import { exactMcpTransport } from "./mcp-transport";
 
 const MCP_PROBE_TIMEOUT_MS = 30_000;
 
@@ -516,13 +517,15 @@ function createTransport(
     const headers = authProvider
       ? Object.fromEntries(config.headers.map(({ key, value }) => [key, value]))
       : mcpHandoffHeaders(server);
-    return new StreamableHTTPClientTransport(new URL(config.url), {
-      fetch: signIn
-        ? signIn.watchRegistration(secureOAuthFetch({ resource: config.url, mcpTraffic: true }))
-        : challengeRecordingFetch(onChallenge),
-      ...(authProvider ? { authProvider } : {}),
-      requestInit: { headers },
-    });
+    return exactMcpTransport(
+      new StreamableHTTPClientTransport(new URL(config.url), {
+        fetch: signIn
+          ? signIn.watchRegistration(secureOAuthFetch({ resource: config.url, mcpTraffic: true }))
+          : challengeRecordingFetch(onChallenge),
+        ...(authProvider ? { authProvider } : {}),
+        requestInit: { headers },
+      }),
+    );
   }
   return new TailedStdioTransport({
     command: server.command ?? config.command,

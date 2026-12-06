@@ -156,7 +156,13 @@ function incidentEvents(incidents: readonly Incident[]): FoundEvent[] {
   const events: FoundEvent[] = [];
   for (const incident of [...incidents].reverse()) {
     const add = (type: EventType, id: string, update: IncidentUpdate | null, announcedBy?: string) =>
-      events.push({ id, type, incident: eventIncident(incident, update), service: null, announcedBy });
+      events.push({
+        id,
+        type,
+        incident: eventIncident(incident, update),
+        service: null,
+        ...(announcedBy !== undefined ? { announcedBy } : {}),
+      });
     const maintenance = incident.kind === "maintenance";
     const ended = incident.resolvedAt !== null && Date.parse(incident.resolvedAt) <= NOW_MS;
     const oldestFirst = [...incident.updates].reverse();

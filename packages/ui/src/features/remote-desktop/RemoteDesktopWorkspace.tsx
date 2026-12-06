@@ -188,7 +188,7 @@ export function RemoteDesktopWorkspace(props: RemoteDesktopWorkspaceProps) {
                   options={displays()}
                   optionValue="id"
                   optionTextValue="label"
-                  value={selectedDisplay()}
+                  value={selectedDisplay() ?? null}
                   disabled={actionBusy() !== null}
                   onChange={(display) => display && void selectDisplay(display.id)}
                   itemComponent={(item) => <SelectItem item={item.item}>{item.item.rawValue.label}</SelectItem>}

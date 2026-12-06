@@ -16,7 +16,7 @@ const config = {
   framework: {
     name: "storybook-solidjs-vite",
     options: {
-      docgen: process.env.OPENBOT_STORYBOOK_CHECK === "true" ? false : undefined,
+      ...(process.env.OPENBOT_STORYBOOK_CHECK === "true" ? { docgen: false } : {}),
     },
   },
   viteFinal: async (viteConfig) => {

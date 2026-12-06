@@ -253,7 +253,7 @@ export function Switch<T extends ValidComponent = "div">(props: SwitchProps<T>):
       {...rootProps}
     >
       <SwitchPrimitive.Input
-        id={props.id}
+        {...(props.id !== undefined ? { id: props.id } : {})}
         data-slot="switch-input"
         class="ui-switch-input"
         aria-label={props["aria-label"]}

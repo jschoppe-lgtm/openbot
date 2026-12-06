@@ -19,6 +19,7 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { readJsonBody } from "../backend/local-mcp-bridge";
+import { exactMcpTransport } from "../backend/mcp-transport";
 import { cutModelText, MCP_RESULT_MORE, MCP_RESULT_TEXT_LIMIT } from "../backend/model-text-limit";
 import { GitHubOperationError, githubCall, toGitHubOperationError } from "./github-effects";
 
@@ -173,7 +174,7 @@ export class GitHubMcpProxy {
     }
     const transport = new StreamableHTTPServerTransport({});
     yield* Effect.gen(function* () {
-      yield* githubCall(() => mcp.connect(transport));
+      yield* githubCall(() => mcp.connect(exactMcpTransport(transport)));
       const body = yield* readJsonBody(request, MAX_BODY_BYTES).pipe(toGitHubOperationError);
       yield* githubCall(() => transport.handleRequest(request, response, body));
     }).pipe(
@@ -305,7 +306,10 @@ export class GitHubMcpProxy {
       const transport = new StreamableHTTPClientTransport(new URL(this.#options.upstreamUrl), {
         requestInit: { headers: { Authorization: `Bearer ${token}` } },
       });
-      upstream = { client, ready: yield* Effect.cached(githubCall(() => client.connect(transport))) };
+      upstream = {
+        client,
+        ready: yield* Effect.cached(githubCall(() => client.connect(exactMcpTransport(transport)))),
+      };
       this.#upstreams.set(token, upstream);
     }
     const current = upstream;

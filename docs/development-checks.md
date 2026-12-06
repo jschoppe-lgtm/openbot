@@ -42,9 +42,9 @@ container, so its type coverage matters.
 
 `tsconfig.node.json` and `tsconfig.web.json` set `verbatimModuleSyntax`: a file compiles alone the
 same way under `tsc` and the bundler, because a type-only import must say `import type`. It had no
-findings when it was turned on. `exactOptionalPropertyTypes` is not on yet: it had 481 errors in 226
-files of the projects that extend `tsconfig.base.json` on 2026-09-26. The type ratchet holds it to
-those counts.
+findings when it was turned on. `exactOptionalPropertyTypes` is now on in `tsconfig.base.json`: it
+started at 481 errors in 226 files on 2026-09-26 under the type ratchet and was retired from
+`tools/typescript/type-baseline.json` once the remaining errors reached zero.
 
 The root `dependencies` are what electron-builder copies into `app.asar`, and what the main and
 preload builds load from `node_modules` at run time. A package that the renderer uses, or that the

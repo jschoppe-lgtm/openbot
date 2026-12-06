@@ -182,7 +182,10 @@ async function webCode(silent: boolean): Promise<{ code: string; verifier: strin
 
 async function tabCode(start: URL, state: string): Promise<string> {
   const [opener] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const tab = await chrome.tabs.create({ url: start.toString(), openerTabId: opener?.id });
+  const tab = await chrome.tabs.create({
+    url: start.toString(),
+    ...(opener?.id !== undefined ? { openerTabId: opener.id } : {}),
+  });
   const tabId = tab.id;
   if (tabId === undefined) throw cancelled();
   return new Promise((resolve, reject) => {

@@ -73,8 +73,8 @@ const remoteTicketClaimsSchema = z.object({
   protocolMinimum: z.number().int().nonnegative(),
   protocolMaximum: z.number().int().nonnegative(),
   sessionExpiresAt: z.number().int().nonnegative(),
-  clientPublicKey: z.string().min(1).max(8_192).optional(),
-  signal: z.string().min(1).max(64).optional(),
+  clientPublicKey: z.string().min(1).max(8_192).exactOptional(),
+  signal: z.string().min(1).max(64).exactOptional(),
   iat: z.number().int().nonnegative(),
   exp: z.number().int().nonnegative(),
 });
@@ -88,7 +88,7 @@ const watchTicketClaimsSchema = z.object({
   role: z.enum(["owner", "admin", "member"]),
   authEpoch: z.number().int().nonnegative(),
   clientPublicKey: z.string().min(1).max(256),
-  signal: z.string().min(1).max(64).optional(),
+  signal: z.string().min(1).max(64).exactOptional(),
   iat: z.number().int().nonnegative(),
   exp: z.number().int().nonnegative(),
 }) satisfies z.ZodType<WatchTicketClaims>;
@@ -604,10 +604,10 @@ const telegramUploadGrantSchema = z.object({
   botId: z.string().regex(TELEGRAM_BOT_ID_PATTERN),
   chatId: z.int(),
   fileName: z.string().min(1).max(255),
-  messageThreadId: z.int().positive().optional(),
+  messageThreadId: z.int().positive().exactOptional(),
   replyParameters: z
-    .object({ message_id: z.int().positive(), allow_sending_without_reply: z.boolean().optional() })
-    .optional(),
+    .object({ message_id: z.int().positive(), allow_sending_without_reply: z.boolean().exactOptional() })
+    .exactOptional(),
   exp: z.int(),
   nonce: z.string().min(1).max(64),
 });

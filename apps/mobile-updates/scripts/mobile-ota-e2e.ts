@@ -59,7 +59,7 @@ try {
           body: new Blob([bytes]).stream(),
           size: object.size,
           httpEtag: object.httpEtag,
-          httpMetadata: object.httpMetadata,
+          ...(object.httpMetadata !== undefined ? { httpMetadata: object.httpMetadata } : {}),
           text: async () => new TextDecoder().decode(bytes),
         };
       },

@@ -16,8 +16,8 @@ export function PanelFrame(props: { children: JSX.Element }) {
 }
 
 export function WithWorkspace(props: {
-  options?: StoryServerOptions;
-  setup?: (workspace: Workspace) => void;
+  options?: StoryServerOptions | undefined;
+  setup?: ((workspace: Workspace) => void) | undefined;
   children: (workspace: Workspace) => JSX.Element;
 }) {
   return (
@@ -30,8 +30,8 @@ export function WithWorkspace(props: {
 }
 
 export function LoadWorkspace(props: {
-  options?: StoryServerOptions;
-  setup?: (workspace: Workspace) => void;
+  options?: StoryServerOptions | undefined;
+  setup?: ((workspace: Workspace) => void) | undefined;
   children: (workspace: Workspace) => JSX.Element;
 }) {
   const [workspace, setWorkspace] = createSignal<Workspace | null>(null);

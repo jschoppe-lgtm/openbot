@@ -35,4 +35,9 @@ function matchesEtag(header: string | null, etag: string): boolean {
   return (header ?? "").split(",").some((value) => value.trim().replace(/^W\//u, "") === etag);
 }
 
-export const pluginCatalogResponse = createPluginCatalogResponder(PLUGIN_CATALOG_INDEX, PLUGIN_CATALOG_DETAILS);
+let cachedCatalogResponse: ((request: Request) => Response) | null = null;
+
+export function pluginCatalogResponse(request: Request): Response {
+  cachedCatalogResponse ??= createPluginCatalogResponder(PLUGIN_CATALOG_INDEX, PLUGIN_CATALOG_DETAILS);
+  return cachedCatalogResponse(request);
+}

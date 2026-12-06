@@ -53,8 +53,13 @@ const config: KnipConfig = {
   ],
   workspaces: {
     ".": {
-      entry: ["scripts/**/*.ts", "tools/**/*.ts", "src/renderer/stories/prototype-support.tsx"],
-      project: ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tools/**/*.ts"],
+      entry: [
+        "scripts/**/*.ts",
+        "tools/**/*.ts",
+        "!tools/biome/auth-api/*.fixture.ts",
+        "src/renderer/stories/prototype-support.tsx",
+      ],
+      project: ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tools/**/*.ts", "!tools/biome/auth-api/*.fixture.ts"],
       ignoreDependencies: [
         "@speed-highlight/core",
         "class-variance-authority",

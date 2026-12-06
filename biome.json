@@ -29,6 +29,7 @@
       "!apps/mobile/src/uniwind-types.d.ts",
       "!**/routeTree.gen.ts",
       "!tools/biome/anti-slop",
+      "!tools/biome/auth-api",
       "!tools/ui-foundation/fixtures",
       "!!coverage",
       "!!.openbot-build",
@@ -324,6 +325,10 @@
           }
         }
       }
+    },
+    {
+      "includes": ["apps/auth-api/src/routes/**/*.ts", "apps/auth-api/src/routes/**/*.tsx"],
+      "plugins": ["./tools/biome/auth-api/no-eager-plugin-catalog-import.grit"]
     },
     {
       "includes": ["apps/mobile/src/**/*.ts", "apps/mobile/src/**/*.tsx"],

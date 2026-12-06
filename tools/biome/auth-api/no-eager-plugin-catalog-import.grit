@@ -1,0 +1,39 @@
+language js(typescript)
+
+or {
+  `import { $specifiers } from $source` as $stmt where {
+    not $stmt <: r"(?s)^import\s+type\b.*",
+    $source <: r"^[\"'].*(?:plugin-catalog-response|plugin-catalog\.generated)(?:\.[cm]?[jt]s)?[\"']$",
+    register_diagnostic(
+      span=$stmt,
+      message="Route modules execute at Worker isolate startup; load the plugin catalog with await import(...) inside the request handler.",
+      severity="error"
+    )
+  },
+  `import * as $ns from $source` as $stmt where {
+    not $stmt <: r"(?s)^import\s+type\b.*",
+    $source <: r"^[\"'].*(?:plugin-catalog-response|plugin-catalog\.generated)(?:\.[cm]?[jt]s)?[\"']$",
+    register_diagnostic(
+      span=$stmt,
+      message="Route modules execute at Worker isolate startup; load the plugin catalog with await import(...) inside the request handler.",
+      severity="error"
+    )
+  },
+  `import $name from $source` as $stmt where {
+    not $stmt <: r"(?s)^import\s+type\b.*",
+    $source <: r"^[\"'].*(?:plugin-catalog-response|plugin-catalog\.generated)(?:\.[cm]?[jt]s)?[\"']$",
+    register_diagnostic(
+      span=$stmt,
+      message="Route modules execute at Worker isolate startup; load the plugin catalog with await import(...) inside the request handler.",
+      severity="error"
+    )
+  },
+  `import $source` as $stmt where {
+    $source <: r"^[\"'].*(?:plugin-catalog-response|plugin-catalog\.generated)(?:\.[cm]?[jt]s)?[\"']$",
+    register_diagnostic(
+      span=$stmt,
+      message="Route modules execute at Worker isolate startup; load the plugin catalog with await import(...) inside the request handler.",
+      severity="error"
+    )
+  }
+}

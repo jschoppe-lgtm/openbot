@@ -4,7 +4,7 @@ import {
   type ClientBrowserPresence,
 } from "@openbot/contracts/team-protocol/client-browser-v1";
 import { sourceText } from "@openbot/i18n";
-import type { RemoteTeamHost } from "@openbot/team-client/remote-directory";
+import { type RemoteTeamHost, selectInitialRemoteHost } from "@openbot/team-client/remote-directory";
 import { REMOTE_RETRY_COOLDOWN_MS, REMOTE_RETRY_DELAYS_MS } from "@openbot/team-client/remote-recovery";
 import { useText } from "@openbot/ui/text";
 import { createSignal, createStore, Match, onSettled, Show, Switch } from "solid-js";
@@ -377,8 +377,7 @@ function ServerView(props: { session: ExtensionSession; onSignOut: () => void; o
     });
     if (!hosts.length) return;
     const saved = await readServerId();
-    const shown = hosts.filter((entry) => entry.hidden !== true);
-    const initial = shown.find((entry) => entry.hostId === saved) ?? shown[0] ?? hosts[0];
+    const initial = selectInitialRemoteHost(hosts, saved);
     if (initial) await open(initial.hostId);
   }
 

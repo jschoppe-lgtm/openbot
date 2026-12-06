@@ -53,7 +53,7 @@ import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sideba
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
 import { WAKE_RECONNECT_DELAY_MS } from "@openbot/team-client/hosted-server-wake";
-import type { RemoteTeamHost } from "@openbot/team-client/remote-directory";
+import { type RemoteTeamHost, selectInitialRemoteHost } from "@openbot/team-client/remote-directory";
 import {
   createRemoteConnectionRecovery,
   isSafeConnectionError,
@@ -1176,10 +1176,7 @@ export function createWebWorkspace(
         if (!hostId) {
           const savedHostId = readWebServerSelection(props.accountId);
           const ordered = orderWebHosts(hosts, serverOrder());
-          const initialHost =
-            hosts.find((host) => host.hostId === savedHostId && host.hidden !== true) ??
-            ordered.find((host) => host.hidden !== true) ??
-            ordered[0];
+          const initialHost = selectInitialRemoteHost(ordered, savedHostId);
           if (initialHost) await connect(initialHost);
         }
         if (!disposed) runtime.hosts?.setHosts(hosts);

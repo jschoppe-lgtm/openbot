@@ -57,6 +57,14 @@ export interface RemoteTeamHost {
   customPlan?: CustomServerPlan;
 }
 
+export function selectInitialRemoteHost<Host extends Pick<RemoteTeamHost, "hostId" | "hidden">>(
+  hosts: readonly Host[],
+  savedHostId: string | null | undefined,
+): Host | undefined {
+  const shown = hosts.filter((host) => host.hidden !== true);
+  return shown.find((host) => host.hostId === savedHostId) ?? shown[0] ?? hosts[0];
+}
+
 export interface RemoteTeamMember {
   membershipId: string;
   email: string;
